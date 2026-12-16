@@ -186,13 +186,24 @@ describe('computeStats', () => {
   });
 
   it('has no numbers when nobody picked a number', () => {
-    expect(computeStats({ a: '?', b: 'coffee' })).toMatchObject({ avg: null, min: null, max: null });
+    expect(computeStats({ a: '?', b: 'coffee' })).toMatchObject({ avg: null, min: null, max: null, top: null });
+  });
+
+  it('never suggests ? or coffee, even when they are the most common vote', () => {
+    expect(computeStats({ a: '?', b: '3' })?.top).toBe('3');
+    expect(computeStats({ a: '?', b: '?', c: 'coffee', d: '5' })?.top).toBe('5');
+    expect(computeStats({ a: 'coffee', b: 'coffee', c: '8' })?.top).toBe('8');
   });
 
   it('calls it consensus when two or more people agree', () => {
     expect(computeStats({ a: '5', b: '5', c: '5' })?.consensus).toBe(true);
     expect(computeStats({ a: '5' })?.consensus).toBe(false);
     expect(computeStats({ a: '5', b: '8' })?.consensus).toBe(false);
+  });
+
+  it('does not call it consensus when everyone picked ? or coffee', () => {
+    expect(computeStats({ a: '?', b: '?' })?.consensus).toBe(false);
+    expect(computeStats({ a: 'coffee', b: 'coffee' })?.consensus).toBe(false);
   });
 
   it('handles 0 as a real vote', () => {
