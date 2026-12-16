@@ -10,7 +10,7 @@ A story points estimation tool for your team. It's minimal and real-time, and ru
 - Everyone votes with a Fibonacci deck (0, 1, 2, 3, 5, 8, 13, 21, ?, ☕). Until the reveal, others see only a check mark.
 - After the reveal you get the average, the range, a consensus note, and a suggested estimate.
 - Firebase security rules enforce all of this, so nobody can read others' votes before the reveal, even with browser dev tools.
-- Rooms close 30 days after they are created: nobody can read or change them after that. The host can also end a room at any time, which deletes it.
+- Rooms close 7 days after they are created: nobody can read or change them after that. The host can also end a room at any time, which deletes it.
 
 ## Tech
 React + TypeScript + Vite, plus Firebase Realtime Database, anonymous sign-in and Hosting. There is no server code.

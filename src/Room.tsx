@@ -181,7 +181,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
       <main className="center">
         <div className="panel">
           <h1>Room not found</h1>
-          <p className="muted small">It may have ended, or expired 30 days after it was created.</p>
+          <p className="muted small">It may have ended, or expired 7 days after it was created.</p>
           <a href="/">Create a new room</a>
         </div>
       </main>

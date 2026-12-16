@@ -188,7 +188,7 @@ describe('after the reveal', () => {
 });
 
 describe('expired rooms', () => {
-  beforeEach(() => seed({ ageDays: 31 }));
+  beforeEach(() => seed({ ageDays: 8 }));
 
   it('can no longer be read', async () => {
     await assertFails(as('guest').ref(`${BASE}/meta`).get());
@@ -207,8 +207,8 @@ describe('expired rooms', () => {
   });
 });
 
-describe('a room 29 days old', () => {
-  beforeEach(() => seed({ ageDays: 29 }));
+describe('a room 6 days old', () => {
+  beforeEach(() => seed({ ageDays: 6 }));
 
   it('still works', async () => {
     await assertSucceeds(as('guest').ref(`${BASE}/meta`).get());
