@@ -29,7 +29,7 @@
             ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('meta').exists() && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
             ".validate": "newData.hasChildren(['name', 'online'])",
             "name": {
-              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/\\S/)"
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/[^ ]/)"
             },
             "online": {
               ".validate": "newData.isBoolean()"
@@ -48,7 +48,7 @@
             ".write": "auth != null && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
             ".validate": "newData.hasChildren(['title', 'createdAt'])",
             "title": {
-              ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/\\S/)"
+              ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/[^ ]/)"
             },
             "createdAt": {
               ".validate": "newData.isNumber()"
