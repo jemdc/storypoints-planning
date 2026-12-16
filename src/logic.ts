@@ -68,7 +68,7 @@ export type VoteStats = {
   min: number | null;
   max: number | null;
   consensus: boolean;
-  /** Most common vote; ties go to the higher card. */
+  /** Most common numeric vote; ties go to the higher card. Null when nobody picked a number. */
   top: string | null;
 };
 
@@ -81,6 +81,7 @@ export function computeStats(votes: Record<string, string> | null | undefined): 
   values.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
   let top: string | null = null;
   for (const v of DECK) {
+    if (Number.isNaN(Number(v))) continue; // ? and coffee are never a suggested estimate
     if ((counts.get(v) ?? 0) > 0 && (top === null || counts.get(v)! >= counts.get(top)!)) top = v;
   }
   return {
@@ -88,7 +89,8 @@ export function computeStats(votes: Record<string, string> | null | undefined): 
     avg: nums.length ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10 : null,
     min: nums.length ? Math.min(...nums) : null,
     max: nums.length ? Math.max(...nums) : null,
-    consensus: counts.size === 1 && values.length > 1,
+    // Everyone picked the same number; agreeing on ? or coffee is not an estimate.
+    consensus: counts.size === 1 && values.length > 1 && nums.length === values.length,
     top,
   };
 }
