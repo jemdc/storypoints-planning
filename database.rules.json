@@ -1,0 +1,61 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.child('hostId').val() === auth.uid && newData.child('hostId').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['hostId', 'createdAt', 'revealed'])",
+          "hostId": { ".validate": "newData.isString()" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "revealed": { ".validate": "newData.isBoolean()" },
+          "currentTicketId": { ".validate": "newData.isString() && newData.parent().parent().child('tickets').child(newData.val()).exists()" },
+          "$other": { ".validate": false }
+        },
+        "participants": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('meta').exists()",
+            ".validate": "newData.hasChildren(['name', 'online'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+            "online": { ".validate": "newData.isBoolean()" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "tickets": {
+          ".read": "auth != null",
+          "$tid": {
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
+            ".validate": "newData.hasChildren(['title', 'createdAt'])",
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "createdAt": { ".validate": "newData.isNumber()" },
+            "estimate": { ".validate": "newData.isString() && newData.val().length <= 10" },
+            "$other": { ".validate": false }
+          }
+        },
+        "voted": {
+          ".read": "auth != null",
+          "$tid": {
+            ".write": "auth != null && !newData.exists() && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
+              ".validate": "newData.isBoolean()"
+            }
+          }
+        },
+        "votes": {
+          "$tid": {
+            ".read": "auth != null && root.child('rooms').child($roomId).child('meta/revealed').val() === true && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
+            ".write": "auth != null && !newData.exists() && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
+              ".validate": "newData.isString() && newData.val().matches(/^(0|1|2|3|5|8|13|21|\\?|coffee)$/)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

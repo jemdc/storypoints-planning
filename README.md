@@ -1,2 +1,83 @@
-# storypoints-planning
-Story points estimation tool for your team
+# Story Points Planning Online
+
+A story points estimation tool for your team. It's minimal and real-time, and runs entirely on Firebase's free Spark plan.
+
+**Live:** https://storypoints-planning.web.app
+
+## Features
+- One person creates a room and shares the link. Everyone else joins by entering a name, with no accounts needed.
+- The room creator (the host) adds tickets, picks the one being estimated, reveals the votes, starts a re-vote, and saves a final estimate. Saving moves on to the next ticket that has no estimate.
+- Everyone votes with a Fibonacci deck (0, 1, 2, 3, 5, 8, 13, 21, ?, ☕). Until the reveal, others see only a check mark.
+- After the reveal you get the average, the range, a consensus note, and a suggested estimate.
+- Firebase security rules enforce all of this, so nobody can read others' votes before the reveal, even with browser dev tools.
+
+## Tech
+React + TypeScript + Vite, plus Firebase Realtime Database, anonymous sign-in and Hosting. There is no server code.
+
+## Run your own copy
+
+1. **Create a Firebase project** at https://console.firebase.google.com, then:
+   - Add a **Web app** and copy its config values.
+   - Authentication → Sign-in method → turn on **Anonymous**.
+   - Create a **Realtime Database** (locked mode is fine; the rules get deployed next).
+2. **Configure locally:**
+   ```bash
+   cp .env.example .env.local   # fill in your Firebase web app values
+   npm install
+   npm run dev
+   ```
+   Set your project ID in `.firebaserc` as well.
+3. **Deploy by hand** (optional if you use the GitHub Actions below):
+   ```bash
+   npm run build
+   npx firebase-tools login
+   npx firebase-tools deploy --only hosting,database
+   ```
+
+The Firebase web config values are not secrets, since every Firebase web app ships them to the browser. The database security rules in `database.rules.json` are what protect the data.
+
+## Deployment pipelines (GitHub Actions)
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `ci.yml` | every PR and push to `master` | Lint, type-check, build, and check the rules file is valid JSON |
+| `deploy.yml` | push to `master`, or run by hand | Build, then deploy Hosting and database rules to production |
+| `preview.yml` | PRs from this repo | Deploy to a temporary preview URL (expires in 7 days) and comment it on the PR |
+
+Previews use the live database with its current rules. Rule changes in a PR only take effect once merged.
+
+### Required repository settings
+
+Under **Settings → Secrets and variables → Actions**:
+
+**Secrets**
+| Name | Value |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | The full JSON key of a Google Cloud service account that can deploy to the project (see below) |
+
+**Variables** (not secret; they end up in the public site anyway)
+| Name | Example |
+|---|---|
+| `VITE_FIREBASE_API_KEY` | `AIza…` |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `your-project.firebaseapp.com` |
+| `VITE_FIREBASE_DATABASE_URL` | `https://your-project-default-rtdb.<region>.firebasedatabase.app` |
+| `VITE_FIREBASE_PROJECT_ID` | `your-project` |
+| `VITE_FIREBASE_APP_ID` | `1:…:web:…` |
+
+### Creating the service account
+1. Open https://console.cloud.google.com/iam-admin/serviceaccounts and select your Firebase project.
+2. **Create service account**, for example named `github-deploy`.
+3. Give it the role **Firebase Admin**. This is the simplest option. For a tighter setup, use **Firebase Hosting Admin**, **Firebase Realtime Database Admin** and **API Keys Viewer** instead.
+4. Open the account → **Keys** → **Add key** → **JSON**. Paste the whole downloaded file into the `FIREBASE_SERVICE_ACCOUNT` secret, then delete the file.
+
+## Data layout
+```
+rooms/{roomId}/meta          { hostId, createdAt, revealed, currentTicketId }
+rooms/{roomId}/participants  {uid}: { name, online, joinedAt }
+rooms/{roomId}/tickets       {tid}: { title, createdAt, estimate? }
+rooms/{roomId}/voted         {tid}/{uid}: true      (anyone in the room can read it)
+rooms/{roomId}/votes         {tid}/{uid}: "5"       (only your own vote is readable until reveal)
+```
+
+## License
+[MIT](LICENSE)
