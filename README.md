@@ -72,6 +72,7 @@ Under **Settings → Secrets and variables → Actions**:
 | `VITE_FIREBASE_DATABASE_URL` | `https://your-project-default-rtdb.<region>.firebasedatabase.app` |
 | `VITE_FIREBASE_PROJECT_ID` | `your-project` |
 | `VITE_FIREBASE_APP_ID` | `1:…:web:…` |
+| `VITE_FIREBASE_APPCHECK_SITE_KEY` | Optional. A reCAPTCHA Enterprise site key; turns on App Check (see below) |
 
 ### Creating the service account
 1. Open https://console.cloud.google.com/iam-admin/serviceaccounts and select your Firebase project.
@@ -90,3 +91,14 @@ rooms/{roomId}/votes         {tid}/{uid}: "5"       (only your own vote is reada
 
 ## License
 [MIT](LICENSE)
+
+### Turning on App Check
+
+App Check makes the database accept only requests from your site, so nobody can script anonymous sign-ins and use up the free plan's limits.
+
+1. In the Firebase console, open **App Check**, register your web app with **reCAPTCHA Enterprise**, and create a site key for your domains.
+2. Add the site key as the `VITE_FIREBASE_APPCHECK_SITE_KEY` repository variable (and in `.env.local` for local development), then deploy.
+3. Check the App Check metrics for a few days. When nearly all requests are verified, click **Enforce** for Realtime Database.
+4. For local development, register the debug token that the browser console prints under **App Check → Manage debug tokens**.
+
+While enforcement is off, unverified requests still work, so steps 1 and 2 are safe to do first.
