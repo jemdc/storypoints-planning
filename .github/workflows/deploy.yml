@@ -14,7 +14,12 @@ permissions:
   contents: read
 
 jobs:
+  # Lint, test, build and check the rules first; nothing deploys unless this passes.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -37,11 +42,11 @@ jobs:
             [ -n "${!v}" ] || { echo "::error::Repository variable $v is not set"; exit 1; }
           done
       - run: npm ci
-      - run: npm run lint
-      - run: npm test
       - run: npm run build
       - uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Deploy hosting and database rules
-        run: npx -y firebase-tools@13 deploy --only hosting,database --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
+        # Exact version, so a new or compromised release never runs with the deploy key unreviewed.
+        # Dependabot can't see this line: bump it by hand when you update the CLI.
+        run: npx -y firebase-tools@15.40.0 deploy --only hosting,database --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
