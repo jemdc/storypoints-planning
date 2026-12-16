@@ -2,55 +2,82 @@
   "rules": {
     "rooms": {
       "$roomId": {
+        ".write": "auth != null && !newData.exists() && data.child('meta/hostId').val() === auth.uid",
         "meta": {
-          ".read": "auth != null",
-          ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.child('hostId').val() === auth.uid && newData.child('hostId').val() === auth.uid))",
+          ".read": "auth != null && data.child('createdAt').val() > now - 2592000000",
+          ".write": "auth != null && ((!data.exists() && newData.child('hostId').val() === auth.uid) || (data.child('hostId').val() === auth.uid && newData.child('hostId').val() === auth.uid && data.child('createdAt').val() > now - 2592000000))",
           ".validate": "newData.hasChildren(['hostId', 'createdAt', 'revealed'])",
-          "hostId": { ".validate": "newData.isString()" },
-          "createdAt": { ".validate": "newData.isNumber()" },
-          "revealed": { ".validate": "newData.isBoolean()" },
-          "currentTicketId": { ".validate": "newData.isString() && newData.parent().parent().child('tickets').child(newData.val()).exists()" },
-          "$other": { ".validate": false }
+          "hostId": {
+            ".validate": "newData.isString()"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && (newData.val() === data.val() || (!data.exists() && newData.val() === now))"
+          },
+          "revealed": {
+            ".validate": "newData.isBoolean()"
+          },
+          "currentTicketId": {
+            ".validate": "newData.isString() && newData.parent().parent().child('tickets').child(newData.val()).exists()"
+          },
+          "$other": {
+            ".validate": false
+          }
         },
         "participants": {
-          ".read": "auth != null",
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('meta').exists()",
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('meta').exists() && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
             ".validate": "newData.hasChildren(['name', 'online'])",
-            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
-            "online": { ".validate": "newData.isBoolean()" },
-            "joinedAt": { ".validate": "newData.isNumber()" },
-            "$other": { ".validate": false }
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/\\S/)"
+            },
+            "online": {
+              ".validate": "newData.isBoolean()"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() === now)"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "tickets": {
-          ".read": "auth != null",
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
           "$tid": {
-            ".write": "auth != null && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
+            ".write": "auth != null && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
             ".validate": "newData.hasChildren(['title', 'createdAt'])",
-            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
-            "createdAt": { ".validate": "newData.isNumber()" },
-            "estimate": { ".validate": "newData.isString() && newData.val().length <= 10" },
-            "$other": { ".validate": false }
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/\\S/)"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "estimate": {
+              ".validate": "newData.isString() && newData.val().matches(/^(0|1|2|3|5|8|13|21|\\?)$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "voted": {
-          ".read": "auth != null",
+          ".read": "auth != null && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
           "$tid": {
             ".write": "auth != null && !newData.exists() && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
-              ".validate": "newData.isBoolean()"
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000 && newData.exists() === newData.parent().parent().parent().child('votes').child($tid).child($uid).exists()",
+              ".validate": "newData.val() === true"
             }
           }
         },
         "votes": {
           "$tid": {
-            ".read": "auth != null && root.child('rooms').child($roomId).child('meta/revealed').val() === true && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
+            ".read": "auth != null && root.child('rooms').child($roomId).child('meta/revealed').val() === true && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000",
             ".write": "auth != null && !newData.exists() && root.child('rooms').child($roomId).child('meta/hostId').val() === auth.uid",
             "$uid": {
               ".read": "auth != null && auth.uid === $uid",
-              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid",
+              ".write": "auth != null && auth.uid === $uid && root.child('rooms').child($roomId).child('participants').child($uid).exists() && root.child('rooms').child($roomId).child('meta/revealed').val() === false && root.child('rooms').child($roomId).child('meta/currentTicketId').val() === $tid && root.child('rooms').child($roomId).child('meta/createdAt').val() > now - 2592000000 && newData.exists() === newData.parent().parent().parent().child('voted').child($tid).child($uid).exists()",
               ".validate": "newData.isString() && newData.val().matches(/^(0|1|2|3|5|8|13|21|\\?|coffee)$/)"
             }
           }

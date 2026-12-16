@@ -42,8 +42,11 @@ export const module = {
   update: vi.fn(async (r: Ref, value: unknown) => {
     fakeDb.calls.push({ op: 'update', path: r.path, value });
   }),
+  remove: vi.fn(async (r: Ref) => {
+    fakeDb.calls.push({ op: 'remove', path: r.path, value: null });
+  }),
   push: vi.fn((r: Ref) => ({ key: `k${++fakeDb.keyCounter}`, path: r.path })),
-  onDisconnect: vi.fn(() => ({ update: async () => {} })),
+  onDisconnect: vi.fn(() => ({ update: async () => {}, cancel: async () => {} })),
   serverTimestamp: () => ({ '.sv': 'timestamp' }),
 };
 
