@@ -1,0 +1,51 @@
+/**
+ * Minimal in-memory stand-in for `firebase/database`, used by component tests.
+ * Reads come from `fakeDb.data`; writes are recorded in `fakeDb.calls` (and not applied).
+ */
+import { vi } from 'vitest';
+
+type Ref = { path: string };
+type Snap = { val: () => unknown; exists: () => boolean };
+
+export const fakeDb = {
+  data: {} as Record<string, unknown>,
+  calls: [] as { op: string; path: string; value: unknown }[],
+  keyCounter: 0,
+  reset(data: Record<string, unknown> = {}) {
+    this.data = data;
+    this.calls = [];
+    this.keyCounter = 0;
+  },
+};
+
+function getAt(path: string): unknown {
+  let node: unknown = fakeDb.data;
+  for (const part of path.split('/').filter(Boolean)) {
+    if (node === null || typeof node !== 'object') return null;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return node ?? null;
+}
+
+const snap = (path: string): Snap => ({ val: () => getAt(path), exists: () => getAt(path) !== null });
+
+export const module = {
+  ref: (_db: unknown, path = '') => ({ path }) as Ref,
+  onValue: vi.fn((r: Ref, cb: (s: Snap) => void) => {
+    cb(snap(r.path));
+    return () => {};
+  }),
+  get: vi.fn(async (r: Ref) => snap(r.path)),
+  set: vi.fn(async (r: Ref, value: unknown) => {
+    fakeDb.calls.push({ op: 'set', path: r.path, value });
+  }),
+  update: vi.fn(async (r: Ref, value: unknown) => {
+    fakeDb.calls.push({ op: 'update', path: r.path, value });
+  }),
+  push: vi.fn((r: Ref) => ({ key: `k${++fakeDb.keyCounter}`, path: r.path })),
+  onDisconnect: vi.fn(() => ({ update: async () => {} })),
+  serverTimestamp: () => ({ '.sv': 'timestamp' }),
+};
+
+/** The last write of the given kind, for assertions. */
+export const lastCall = (op = 'update') => [...fakeDb.calls].reverse().find((c) => c.op === op);

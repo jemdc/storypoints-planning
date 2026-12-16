@@ -36,12 +36,21 @@ React + TypeScript + Vite, plus Firebase Realtime Database, anonymous sign-in an
 
 The Firebase web config values are not secrets, since every Firebase web app ships them to the browser. The database security rules in `database.rules.json` are what protect the data.
 
+## Tests
+```bash
+npm test             # run once
+npx vitest           # watch mode while developing
+```
+Unit tests use [Vitest](https://vitest.dev) and React Testing Library.
+- `src/logic.test.ts` covers the vote maths, ticket order, room IDs and input cleanup.
+- `src/Home.test.tsx` and `src/Room.test.tsx` render the pages against an in-memory fake of the Firebase database (`src/test/fakeDatabase.ts`), so they need no network or Firebase project.
+
 ## Deployment pipelines (GitHub Actions)
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `ci.yml` | every PR and push to `master` | Lint, type-check, build, and check the rules file is valid JSON |
-| `deploy.yml` | push to `master`, or run by hand | Build, then deploy Hosting and database rules to production |
+| `ci.yml` | every PR and push to `master` | Lint, unit tests, type-check and build, and check the rules file is valid JSON. **Must pass before a PR can merge.** |
+| `deploy.yml` | push to `master`, or run by hand | Lint, test and build, then deploy Hosting and database rules to production |
 | `preview.yml` | PRs from this repo | Deploy to a temporary preview URL (expires in 7 days) and comment it on the PR |
 
 Previews use the live database with its current rules. Rule changes in a PR only take effect once merged.

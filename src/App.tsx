@@ -3,17 +3,17 @@ import type { User } from 'firebase/auth';
 import { ensureUser } from './firebase';
 import Home from './Home';
 import Room from './Room';
+import { roomFromPath } from './logic';
 
-const roomFromPath = () => location.pathname.match(/^\/r\/([a-z0-9]+)\/?$/)?.[1] ?? null;
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState('');
-  const [roomId, setRoomId] = useState(roomFromPath);
+  const [roomId, setRoomId] = useState(() => roomFromPath(location.pathname));
 
   useEffect(() => {
     ensureUser().then(setUser, (e) => setError(String(e?.message ?? e)));
-    const onPop = () => setRoomId(roomFromPath());
+    const onPop = () => setRoomId(roomFromPath(location.pathname));
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, []);

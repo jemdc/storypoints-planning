@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Unit tests
+        run: npm test
       - run: npm run build
       - name: Validate database rules JSON
         run: node -e "JSON.parse(require('fs').readFileSync('database.rules.json', 'utf8'))"

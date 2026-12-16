@@ -11,10 +11,17 @@ import {
 } from 'firebase/database';
 import { db } from './firebase';
 import { DECK, getSavedName, label, saveName } from './deck';
-
-type Meta = { hostId: string; createdAt: number; revealed: boolean; currentTicketId?: string };
-type Participant = { name: string; online: boolean; joinedAt?: number };
-type Ticket = { title: string; createdAt: number; estimate?: string };
+import {
+  cleanName,
+  computeStats,
+  nextUnestimated,
+  parseTicketTitles,
+  sortTickets,
+  visiblePeople,
+  type Meta,
+  type Participant,
+  type Ticket,
+} from './logic';
 
 /** Subscribe to a database path; returns undefined while loading, null if empty. */
 function useValue<T>(path: string | null): T | null | undefined {
@@ -74,42 +81,10 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
     };
   }, [name, roomExists, base, uid]);
 
-  const ticketList = useMemo(
-    () =>
-      Object.entries(tickets ?? {})
-        .map(([id, t]) => ({ id, ...t }))
-        .sort((a, b) => a.createdAt - b.createdAt),
-    [tickets],
-  );
-  const people = useMemo(
-    () =>
-      Object.entries(participants ?? {})
-        .map(([id, p]) => ({ id, ...p }))
-        .filter((p) => p.online || voted?.[p.id])
-        .sort((a, b) => (a.joinedAt ?? 0) - (b.joinedAt ?? 0)),
-    [participants, voted],
-  );
+  const ticketList = useMemo(() => sortTickets(tickets), [tickets]);
+  const people = useMemo(() => visiblePeople(participants, voted), [participants, voted]);
   const current = ticketList.find((t) => t.id === tid);
-
-  const stats = useMemo(() => {
-    if (!allVotes) return null;
-    const values = Object.values(allVotes);
-    const nums = values.map(Number).filter((n) => !Number.isNaN(n));
-    const counts = new Map<string, number>();
-    values.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
-    let top: string | null = null;
-    for (const v of DECK) {
-      if ((counts.get(v) ?? 0) > 0 && (top === null || counts.get(v)! >= counts.get(top)!)) top = v;
-    }
-    return {
-      count: values.length,
-      avg: nums.length ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10 : null,
-      min: nums.length ? Math.min(...nums) : null,
-      max: nums.length ? Math.max(...nums) : null,
-      consensus: counts.size === 1 && values.length > 1,
-      top,
-    };
-  }, [allVotes]);
+  const stats = useMemo(() => computeStats(allVotes), [allVotes]);
 
   // ---------- actions ----------
   const run = (p: Promise<unknown>) => p.catch((e) => alert(e?.message ?? e));
@@ -127,14 +102,14 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
 
   const addTicket = (e: React.FormEvent) => {
     e.preventDefault();
-    const titles = newTicket.split('\n').map((s) => s.trim()).filter(Boolean);
+    const titles = parseTicketTitles(newTicket);
     if (!titles.length) return;
     const updates: Record<string, unknown> = {};
     let first: string | null = null;
     titles.forEach((title, i) => {
       const key = push(ref(db, `${base}/tickets`)).key!;
       first ??= key;
-      updates[`tickets/${key}`] = { title: title.slice(0, 200), createdAt: Date.now() + i };
+      updates[`tickets/${key}`] = { title, createdAt: Date.now() + i };
     });
     if (!tid) {
       updates['meta/currentTicketId'] = first;
@@ -166,8 +141,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
 
   const saveEstimate = (v: string) => {
     if (!tid) return;
-    const idx = ticketList.findIndex((t) => t.id === tid);
-    const next = [...ticketList.slice(idx + 1), ...ticketList.slice(0, idx)].find((t) => !t.estimate);
+    const next = nextUnestimated(ticketList, tid);
     run(
       update(ref(db, base), {
         [`tickets/${tid}/estimate`]: v,
@@ -184,7 +158,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
   };
 
   const rename = () => {
-    const n = prompt('Your name', name)?.trim().slice(0, 40);
+    const n = cleanName(prompt('Your name', name));
     if (n) {
       saveName(n);
       setName(n);
@@ -210,7 +184,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
           className="panel"
           onSubmit={(e) => {
             e.preventDefault();
-            const n = draftName.trim().slice(0, 40);
+            const n = cleanName(draftName);
             if (n) {
               saveName(n);
               setName(n);

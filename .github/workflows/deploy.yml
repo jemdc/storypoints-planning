@@ -38,6 +38,7 @@ jobs:
           done
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
       - uses: google-github-actions/auth@v3
         with:
