@@ -148,6 +148,7 @@ describe('voting', () => {
   });
 
   it('needs the vote and its check mark written together', async () => {
+    await seed({ votes: { host: '8' } }); // guest has not voted yet
     await assertFails(as('guest').ref(`${BASE}/votes/t1/guest`).set('5'));
     await assertFails(as('guest').ref(`${BASE}/voted/t1/guest`).set(true));
   });
