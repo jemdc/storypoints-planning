@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { ref, serverTimestamp, set } from 'firebase/database';
 import { db } from './firebase';
 import { getSavedName, navigate, saveName } from './deck';
+import { cleanName, newRoomId } from './logic';
 
-const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
-const newRoomId = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => ALPHABET[b % ALPHABET.length]).join('');
 
 export default function Home({ uid }: { uid: string }) {
   const [name, setName] = useState(getSavedName);
@@ -14,7 +12,7 @@ export default function Home({ uid }: { uid: string }) {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const n = name.trim();
+    const n = cleanName(name);
     if (!n) return;
     setBusy(true);
     setError('');
