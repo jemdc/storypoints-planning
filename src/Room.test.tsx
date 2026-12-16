@@ -75,6 +75,7 @@ describe('Room: host and guest controls', () => {
 
   it('does not give guests any host controls', () => {
     renderAs('guest');
+    expect(screen.queryByRole('button', { name: 'End room' })).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText('New ticket (one per line)')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reveal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete ticket' })).not.toBeInTheDocument();
@@ -229,6 +230,20 @@ describe('Room: managing tickets', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderAs('host');
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete ticket' })[0]);
+    expect(fakeDb.calls).toEqual([]);
+  });
+
+  it('lets the host end the room after confirming', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderAs('host');
+    await userEvent.click(screen.getByRole('button', { name: 'End room' }));
+    expect(lastCall('remove')).toEqual({ op: 'remove', path: BASE, value: null });
+  });
+
+  it('keeps the room if ending it is cancelled', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderAs('host');
+    await userEvent.click(screen.getByRole('button', { name: 'End room' }));
     expect(fakeDb.calls).toEqual([]);
   });
 

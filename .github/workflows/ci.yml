@@ -26,3 +26,20 @@ jobs:
       - run: npm run build
       - name: Validate database rules JSON
         run: node -e "JSON.parse(require('fs').readFileSync('database.rules.json', 'utf8'))"
+
+  rules:
+    # Tests database.rules.json against the Firebase database emulator.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Security rules tests
+        run: npm run test:rules

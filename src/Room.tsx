@@ -5,12 +5,13 @@ import {
   onValue,
   push,
   ref,
+  remove,
   serverTimestamp,
   set,
   update,
 } from 'firebase/database';
 import { db } from './firebase';
-import { DECK, getSavedName, label, saveName } from './deck';
+import { DECK, getSavedName, label, navigate, saveName } from './deck';
 import {
   cleanName,
   computeStats,
@@ -77,6 +78,9 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
     });
     return () => {
       unsub();
+      // We mark ourselves offline here, so drop the queued disconnect write. Otherwise it
+      // would recreate a stray participant record if the host has just ended the room.
+      onDisconnect(pRef).cancel().catch(() => {});
       update(pRef, { online: false }).catch(() => {});
     };
   }, [name, roomExists, base, uid]);
@@ -150,6 +154,11 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
     );
   };
 
+  const endRoom = () => {
+    if (!confirm('End this room for everyone? Its tickets, estimates and votes will be deleted.')) return;
+    run(remove(ref(db, base)).then(() => navigate('/')));
+  };
+
   const copyLink = () => {
     navigator.clipboard.writeText(location.href).then(() => {
       setCopied(true);
@@ -172,6 +181,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
       <main className="center">
         <div className="panel">
           <h1>Room not found</h1>
+          <p className="muted small">It may have ended, or expired 7 days after it was created.</p>
           <a href="/">Create a new room</a>
         </div>
       </main>
@@ -210,6 +220,7 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
         <div className="row">
           <button onClick={copyLink}>{copied ? 'Copied!' : 'Copy invite link'}</button>
           <button className="link" onClick={rename} title="Change name">{name}{isHost && ' (host)'}</button>
+          {isHost && <button className="link" onClick={endRoom}>End room</button>}
         </div>
       </header>
 
