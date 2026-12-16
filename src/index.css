@@ -70,9 +70,13 @@ textarea { resize: vertical; }
 }
 .stats.animate { animation: fade-in .3s ease-out var(--stats-delay, 0ms) both; }
 @keyframes fade-in { from { opacity: 0; } }
+/* Reduced motion: no flip, the value fades in over the back instead. */
 @media (prefers-reduced-motion: reduce) {
+  .card-flip.flipped .card-inner, .card-inner > .face { transform: none; }
+  .card-inner > .face { opacity: 0; }
+  .card-flip.flipped .card-inner > .face { opacity: 1; }
   .card-flip.flipped.animate .card-inner { transition: none; }
-  .stats.animate { animation: none; }
+  .card-flip.flipped.animate .card-inner > .face { transition: opacity .3s ease-out var(--flip-delay, 0ms); }
 }
 
 .stats { display: flex; gap: 1.5rem; align-items: center; }
