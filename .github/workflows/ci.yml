@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [master]
+  # Lets deploy.yml run these checks before it deploys.
+  workflow_call:
 
 permissions:
   contents: read
