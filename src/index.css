@@ -59,6 +59,22 @@ textarea { resize: vertical; }
 .card.back { background: var(--card-back); color: #fff; }
 .card.face { background: var(--panel); border: 1px solid var(--line); }
 
+/* A voted card on the table: back (✓) and face (value) on two sides that flip on reveal. */
+.card-flip { width: 52px; height: 74px; perspective: 600px; }
+.card-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.card-inner > .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card-inner > .face { transform: rotateY(180deg); }
+.card-flip.flipped .card-inner { transform: rotateY(180deg); }
+.card-flip.flipped.animate .card-inner {
+  transition: transform var(--flip-duration, .5s) cubic-bezier(.4, .2, .2, 1) var(--flip-delay, 0ms);
+}
+.stats.animate { animation: fade-in .3s ease-out var(--stats-delay, 0ms) both; }
+@keyframes fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .card-flip.flipped.animate .card-inner { transition: none; }
+  .stats.animate { animation: none; }
+}
+
 .stats { display: flex; gap: 1.5rem; align-items: center; }
 .controls { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: center; }
 .chip { padding: .3rem .6rem; }

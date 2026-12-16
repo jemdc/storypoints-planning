@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb, lastCall } from './test/fakeDatabase';
@@ -99,9 +99,10 @@ describe('Room: voting', () => {
     seedRoom({ voted: { host: true } });
     const { container } = renderAs('guest');
     expect(screen.getByText('1 of 2 voted')).toBeInTheDocument();
-    const cards = container.querySelectorAll('.players .card');
-    expect(cards[0]).toHaveTextContent('✓');
-    expect(cards[1]).toHaveTextContent('');
+    const players = container.querySelectorAll('.players .player');
+    expect(players[0].querySelector('.card.back')).toHaveTextContent('✓');
+    expect(players[0].querySelector('.card-flip')).not.toHaveClass('flipped');
+    expect(players[1].querySelector('.card.empty')).toHaveTextContent('');
   });
 
   it('records a vote and the matching "voted" flag together', async () => {
@@ -140,8 +141,8 @@ describe('Room: after the reveal', () => {
 
   it('shows everyone’s cards and the summary', () => {
     const { container } = renderAs('guest');
-    const cards = container.querySelectorAll('.players .card');
-    expect([...cards].map((c) => c.textContent)).toEqual(['5', '8']);
+    const faces = container.querySelectorAll('.players .card.face');
+    expect([...faces].map((c) => c.textContent)).toEqual(['5', '8']);
     expect(screen.getByText('Votes revealed')).toBeInTheDocument();
     expect(screen.getByText('Average').parentElement).toHaveTextContent('Average 6.5');
     expect(screen.getByText('Range').parentElement).toHaveTextContent('Range 5–8');
@@ -181,6 +182,89 @@ describe('Room: after the reveal', () => {
     renderAs('host');
     await userEvent.click(screen.getByRole('button', { name: 'Re-vote' }));
     expect(lastCall()?.value).toEqual({ 'meta/revealed': false, 'votes/t1': null, 'voted/t1': null });
+  });
+});
+
+describe('Room: card flip on reveal', () => {
+  type RoomData = {
+    meta: { revealed: boolean };
+    votes: Record<string, Record<string, string> | null>;
+    voted: Record<string, Record<string, true> | null>;
+  };
+  const room = (data: Record<string, unknown>) => (data.rooms as Record<string, RoomData>)[ROOM];
+  const flips = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.players .card-flip')];
+
+  it('keeps voted cards face down, with no value in the page, before the reveal', () => {
+    seedRoom({ votes: { host: '5' }, voted: { host: true } });
+    const { container } = renderAs('guest');
+    const [card] = flips(container);
+    expect(card).not.toHaveClass('flipped');
+    expect(card.querySelector('.card.back')).toHaveAttribute('aria-hidden', 'false');
+    expect(card.querySelector('.card.face')).toHaveTextContent('');
+    expect(card.querySelector('.card.face')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('flips every voted card, one after another, when the host reveals', () => {
+    seedRoom({ votes: { host: '5', guest: '8' }, voted: { host: true, guest: true } });
+    const { container } = renderAs('guest');
+    act(() => fakeDb.change((d) => (room(d).meta.revealed = true)));
+
+    const cards = flips(container);
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card).toHaveClass('flipped', 'animate');
+    expect(cards.map((c) => c.style.getPropertyValue('--flip-delay'))).toEqual(['0ms', '120ms']);
+    expect(cards.map((c) => c.querySelector('.card.face')?.textContent)).toEqual(['5', '8']);
+    expect(cards[0].querySelector('.card.face')).toHaveAttribute('aria-hidden', 'false');
+    expect(cards[0].querySelector('.card.back')).toHaveAttribute('aria-hidden', 'true');
+    // The summary waits for the last card to finish turning over.
+    const stats = container.querySelector('.stats') as HTMLElement;
+    expect(stats).toHaveClass('animate');
+    expect(stats.style.getPropertyValue('--stats-delay')).toBe('620ms');
+  });
+
+  it('does not animate for someone who opens the room after the reveal', () => {
+    seedRoom({ revealed: true, votes: { host: '5', guest: '8' }, voted: { host: true, guest: true } });
+    const { container } = renderAs('guest');
+    for (const card of flips(container)) {
+      expect(card).toHaveClass('flipped');
+      expect(card).not.toHaveClass('animate');
+    }
+    expect(container.querySelector('.stats')).not.toHaveClass('animate');
+  });
+
+  it('leaves people who did not vote as an empty card with a dash', () => {
+    seedRoom({ votes: { host: '5' }, voted: { host: true } });
+    const { container } = renderAs('guest');
+    act(() => fakeDb.change((d) => (room(d).meta.revealed = true)));
+    expect(flips(container)).toHaveLength(1);
+    expect(container.querySelectorAll('.players .player')[1].querySelector('.card.empty')).toHaveTextContent('–');
+  });
+
+  it('turns the cards back face down for a re-vote', () => {
+    seedRoom({ revealed: true, votes: { host: '5', guest: '8' }, voted: { host: true, guest: true } });
+    const { container } = renderAs('guest');
+    act(() =>
+      fakeDb.change((d) => {
+        room(d).meta.revealed = false;
+        room(d).votes.t1 = null;
+        room(d).voted.t1 = null;
+      }),
+    );
+    expect(flips(container)).toHaveLength(0);
+
+    act(() => fakeDb.change((d) => (room(d).voted.t1 = { host: true })));
+    expect(flips(container)).toHaveLength(1);
+    expect(flips(container)[0]).not.toHaveClass('flipped');
+
+    // This time the client saw the cards face down, so the next reveal animates.
+    act(() =>
+      fakeDb.change((d) => {
+        room(d).votes.t1 = { host: '3' };
+        room(d).meta.revealed = true;
+      }),
+    );
+    expect(flips(container)[0]).toHaveClass('flipped', 'animate');
+    expect(flips(container)[0].querySelector('.card.face')).toHaveTextContent('3');
   });
 });
 
