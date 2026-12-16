@@ -24,6 +24,11 @@ import {
   type Ticket,
 } from './logic';
 
+/** Card flip timing on reveal, in ms. */
+const FLIP_DURATION = 500;
+const FLIP_STAGGER = 120;
+const FLIP_STAGGER_TOTAL = 1200;
+
 /** Subscribe to a database path; returns undefined while loading, null if empty. */
 function useValue<T>(path: string | null): T | null | undefined {
   const [state, setState] = useState<{ path: string | null; value: T | null | undefined }>({
@@ -56,6 +61,12 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
   const voted = useValue<Record<string, true>>(tid ? `${base}/voted/${tid}` : null);
   const myVote = useValue<string>(tid ? `${base}/votes/${tid}/${uid}` : null);
   const allVotes = useValue<Record<string, string>>(tid && revealed ? `${base}/votes/${tid}` : null);
+
+  // Animate the reveal only for someone who saw this ticket's cards face down. Anyone who
+  // opens the room after the reveal just sees the values, with no flip.
+  const [hiddenSeenFor, setHiddenSeenFor] = useState<string | null>(null);
+  if (tid && !revealed && hiddenSeenFor !== tid) setHiddenSeenFor(tid);
+  const animateFlip = revealed && hiddenSeenFor === tid;
 
   const isHost = meta?.hostId === uid;
   const roomExists = !!meta;
@@ -213,6 +224,14 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
 
   const votedCount = Object.keys(voted ?? {}).length;
 
+  // Cards flip once the revealed votes have loaded. Each card starts a little after the one
+  // before it, and the whole stagger stays under FLIP_STAGGER_TOTAL however many people vote.
+  const flipped = revealed && allVotes !== undefined;
+  const flipCount = people.filter((p) => voted?.[p.id] || allVotes?.[p.id]).length;
+  const flipStagger = Math.min(FLIP_STAGGER, FLIP_STAGGER_TOTAL / Math.max(flipCount - 1, 1));
+  const flipsDone = Math.round(Math.max(flipCount - 1, 0) * flipStagger + FLIP_DURATION);
+  let flipIndex = 0;
+
   return (
     <div className="room">
       <header>
@@ -267,15 +286,26 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
               {revealed ? 'Votes revealed' : `${votedCount} of ${people.length} voted`}
             </p>
 
-            <div className="players">
+            <div className="players" style={{ '--flip-duration': `${FLIP_DURATION}ms` } as React.CSSProperties}>
               {people.map((p) => {
-                const hasVoted = !!voted?.[p.id];
                 const v = allVotes?.[p.id];
+                const hasVoted = !!voted?.[p.id] || !!v;
+                const delay = hasVoted ? flipIndex++ * flipStagger : 0;
                 return (
                   <div key={p.id} className={`player ${p.online ? '' : 'offline'}`}>
-                    <div className={`card ${revealed && v ? 'face' : hasVoted ? 'back' : 'empty'}`}>
-                      {revealed ? (v ? label(v) : '–') : hasVoted ? '✓' : ''}
-                    </div>
+                    {hasVoted ? (
+                      <div
+                        className={`card-flip ${flipped ? 'flipped' : ''} ${animateFlip ? 'animate' : ''}`}
+                        style={{ '--flip-delay': `${delay}ms` } as React.CSSProperties}
+                      >
+                        <div className="card-inner">
+                          <div className="card back" aria-hidden={flipped}>✓</div>
+                          <div className="card face" aria-hidden={!flipped}>{flipped ? (v ? label(v) : '–') : ''}</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="card empty">{revealed ? '–' : ''}</div>
+                    )}
                     <span className="small">{p.name}{p.id === uid && ' (you)'}</span>
                   </div>
                 );
@@ -283,7 +313,10 @@ export default function Room({ roomId, uid }: { roomId: string; uid: string }) {
             </div>
 
             {revealed && stats && (
-              <div className="stats">
+              <div
+                className={`stats ${animateFlip ? 'animate' : ''}`}
+                style={{ '--stats-delay': `${flipsDone}ms` } as React.CSSProperties}
+              >
                 {stats.consensus && <strong>🎉 Consensus!</strong>}
                 {stats.avg !== null && <span>Average <b>{stats.avg}</b></span>}
                 {stats.min !== null && stats.min !== stats.max && <span>Range <b>{stats.min}–{stats.max}</b></span>}

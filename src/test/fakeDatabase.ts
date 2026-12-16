@@ -1,6 +1,7 @@
 /**
  * Minimal in-memory stand-in for `firebase/database`, used by component tests.
  * Reads come from `fakeDb.data`; writes are recorded in `fakeDb.calls` (and not applied).
+ * `fakeDb.change` edits the data and notifies subscribers, like another client writing.
  */
 import { vi } from 'vitest';
 
@@ -11,10 +12,17 @@ export const fakeDb = {
   data: {} as Record<string, unknown>,
   calls: [] as { op: string; path: string; value: unknown }[],
   keyCounter: 0,
+  listeners: new Set<{ path: string; cb: (s: Snap) => void }>(),
   reset(data: Record<string, unknown> = {}) {
     this.data = data;
     this.calls = [];
     this.keyCounter = 0;
+    this.listeners.clear();
+  },
+  /** Edits the data in place, then calls every live onValue subscriber with its new value. */
+  change(edit: (data: Record<string, unknown>) => void) {
+    edit(this.data);
+    for (const l of [...this.listeners]) l.cb(snap(l.path));
   },
 };
 
@@ -32,8 +40,10 @@ const snap = (path: string): Snap => ({ val: () => getAt(path), exists: () => ge
 export const module = {
   ref: (_db: unknown, path = '') => ({ path }) as Ref,
   onValue: vi.fn((r: Ref, cb: (s: Snap) => void) => {
+    const listener = { path: r.path, cb };
+    fakeDb.listeners.add(listener);
     cb(snap(r.path));
-    return () => {};
+    return () => fakeDb.listeners.delete(listener);
   }),
   get: vi.fn(async (r: Ref) => snap(r.path)),
   set: vi.fn(async (r: Ref, value: unknown) => {
