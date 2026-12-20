@@ -3,7 +3,10 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      timezone: Asia/Manila
+    # One PR a week with every npm bump in it.
     groups:
       npm:
         patterns: ["*"]
@@ -11,7 +14,23 @@ updates:
       # typescript-eslint supports TypeScript <6.1; revisit when it adds 7.x.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+    # firebase-tools is not a dependency on purpose (it brings npm audit
+    # findings). It runs as npx firebase-tools@<exact version> in deploy.yml
+    # and package.json's test:rules script, so Dependabot never sees it:
+    # bump both by hand.
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+      day: monday
+      timezone: Asia/Manila
+    groups:
+      # One PR a week for the routine actions (checkout, setup-node, ...).
+      actions:
+        patterns: ["*"]
+        # The preview deploy action receives the Firebase service account key
+        # and is pinned to a commit SHA. Keep its bumps in a PR of their own so
+        # a new SHA is reviewed on its own and never rides along with others.
+        exclude-patterns:
+          - "FirebaseExtended/action-hosting-deploy"
